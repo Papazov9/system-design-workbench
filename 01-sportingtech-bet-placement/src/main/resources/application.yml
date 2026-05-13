@@ -1,0 +1,107 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: bet-placement
+  datasource:
+    url: jdbc:postgresql://localhost:5432/bets
+    username: bets
+    password: bets
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 2000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+    open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 200ms
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: bet-placement
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.sportingtech.bets.*"
+    listener:
+      ack-mode: manual_immediate
+      concurrency: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      service: bet-placement
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      wallet:
+        sliding-window-size: 30
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+      risk:
+        sliding-window-size: 30
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+  retry:
+    instances:
+      wallet:
+        max-attempts: 3
+        wait-duration: 100ms
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.web.client.ResourceAccessException
+          - java.io.IOException
+      risk:
+        max-attempts: 2
+        wait-duration: 50ms
+
+bets:
+  outbox:
+    poll-interval-ms: 100
+    batch-size: 200
+  odds:
+    cache-ttl-seconds: 60
+  wallet:
+    base-url: ${WALLET_URL:http://localhost:8081}
+    timeout-ms: 1500
+  risk:
+    base-url: ${RISK_URL:http://localhost:8082}
+    timeout-ms: 100
+
+logging:
+  level:
+    root: INFO
+    com.sportingtech: DEBUG
+    org.springframework.kafka: WARN

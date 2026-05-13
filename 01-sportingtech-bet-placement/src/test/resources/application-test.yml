@@ -1,0 +1,23 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  kafka:
+    consumer:
+      auto-offset-reset: earliest
+
+bets:
+  outbox:
+    poll-interval-ms: 50
+    batch-size: 100
+  wallet:
+    base-url: http://localhost:1   # unreachable -> fallback path exercised
+  risk:
+    base-url: http://localhost:1   # unreachable -> fallback path exercised
+
+logging:
+  level:
+    com.sportingtech: DEBUG
+    org.hibernate.SQL: WARN
